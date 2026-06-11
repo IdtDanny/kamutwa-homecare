@@ -1,0 +1,63 @@
+# kamutwa-homecare/docker-compose.yml
+# version: '3.8'
+
+services:
+  # --- PostgreSQL database ---
+  postgres:
+    image: postgres:15-alpine
+    container_name: homecare_postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - homecare_network
+    restart: unless-stopped
+
+  # --- Redis cache ---
+  redis:
+    image: redis:7-alpine
+    container_name: homecare_redis
+    ports:
+      - "6379:6379"
+    networks:
+      - homecare_network
+    restart: unless-stopped
+
+  # --- Backend (NestJS) ---
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: homecare_backend
+    environment:
+      - NODE_ENV=development
+      - PORT=3000
+      - DATABASE_URL=${DATABASE_URL}
+      - REDIS_HOST=${REDIS_HOST}
+      - REDIS_PORT=${REDIS_PORT}
+      - JWT_SECRET=dev_jwt_secret_change_me
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./backend:/usr/src/app
+      - /usr/src/app/node_modules
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - homecare_network
+    restart: unless-stopped
+
+# --- Volumes (persistent data) ---
+volumes:
+  postgres_data:
+
+# --- Networks (so services can talk to each other) ---
+networks:
+  homecare_network:
+    driver: bridge
