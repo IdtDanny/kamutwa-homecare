@@ -96,3 +96,31 @@ Nest is an MIT-licensed open source project. It can grow thanks to the sponsors 
 ## License
 
 Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+
+
+### STEP 4 - Folder Structure
+
+backend/src/
+├── auth/               (NEW – authentication logic)
+│   ├── auth.module.ts
+│   ├── auth.controller.ts
+│   ├── auth.service.ts
+│   ├── strategies/     (JWT strategies)
+│   │   ├── jwt.strategy.ts
+│   │   └── refresh.strategy.ts
+│   └── guards/         (role & auth guards)
+│       ├── jwt-auth.guard.ts
+│       └── roles.guard.ts
+├── users/              (NEW – user management)
+│   ├── users.module.ts
+│   ├── users.service.ts
+│   ├── user.entity.ts
+│   └── dto/            (data transfer objects)
+│       ├── create-user.dto.ts
+│       └── login.dto.ts
+├── otp/                (NEW – OTP handling)
+│   ├── otp.module.ts
+│   ├── otp.service.ts
+│   └── otp.entity.ts
+├── app.module.ts
+└── main.ts

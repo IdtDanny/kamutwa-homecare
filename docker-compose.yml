@@ -1,6 +1,3 @@
-# kamutwa-homecare/docker-compose.yml
-# version: '3.8'
-
 services:
   # --- PostgreSQL database ---
   postgres:
@@ -17,6 +14,11 @@ services:
     networks:
       - homecare_network
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   # --- Redis cache ---
   redis:
@@ -35,29 +37,171 @@ services:
       dockerfile: Dockerfile
     container_name: homecare_backend
     environment:
-      - NODE_ENV=development
-      - PORT=3000
-      - DATABASE_URL=${DATABASE_URL}
-      - REDIS_HOST=${REDIS_HOST}
-      - REDIS_PORT=${REDIS_PORT}
-      - JWT_SECRET=dev_jwt_secret_change_me
+      NODE_ENV: development
+      PORT: 3000
+      # Use individual DB env vars, NOT DATABASE_URL
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: ${POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      DB_NAME: ${POSTGRES_DB}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      JWT_SECRET: dev_jwt_secret_change_me
     ports:
       - "3000:3000"
-    volumes:
-      - ./backend:/usr/src/app
-      - /usr/src/app/node_modules
+    # ❌ REMOVE the volumes section – it destroys the container's built code
     depends_on:
-      - postgres
-      - redis
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
     networks:
       - homecare_network
     restart: unless-stopped
 
-# --- Volumes (persistent data) ---
 volumes:
   postgres_data:
 
-# --- Networks (so services can talk to each other) ---
 networks:
   homecare_network:
     driver: bridge
+
+### --- v1 - old with volume mount for backend source code ---
+
+# # kamutwa-homecare/docker-compose.yml
+# version: '3.8'
+
+# services:
+#   # --- PostgreSQL database ---
+#   postgres:
+#     image: postgres:15-alpine
+#     container_name: homecare_postgres
+#     environment:
+#       POSTGRES_USER: ${POSTGRES_USER}
+#       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+#       POSTGRES_DB: ${POSTGRES_DB}
+#     ports:
+#       # - "5433:5432"
+#       - "5432:5432"
+#     volumes:
+#       - postgres_data:/var/lib/postgresql/data
+#     networks:
+#       - homecare_network
+#     restart: unless-stopped
+
+#   # --- Redis cache ---
+#   redis:
+#     image: redis:7-alpine
+#     container_name: homecare_redis
+#     ports:
+#       - "6379:6379"
+#     networks:
+#       - homecare_network
+#     restart: unless-stopped
+
+#   # --- Backend (NestJS) ---
+#   backend:
+#     build:
+#       context: ./backend
+#       dockerfile: Dockerfile
+#     container_name: homecare_backend
+#     environment:
+#       - NODE_ENV=development
+#       - PORT=3000
+#       - DATABASE_URL=${DATABASE_URL}
+#       - REDIS_HOST=${REDIS_HOST}
+#       - REDIS_PORT=${REDIS_PORT}
+#       - JWT_SECRET=dev_jwt_secret_change_me
+#     ports:
+#       - "3000:3000"
+#     volumes:
+#       - ./backend:/usr/src/app
+#       - /usr/src/app/node_modules
+#     depends_on:
+#       - postgres
+#       - redis
+#     networks:
+#       - homecare_network
+#     restart: unless-stopped
+
+# # --- Volumes (persistent data) ---
+# volumes:
+#   postgres_data:
+
+# # --- Networks (so services can talk to each other) ---
+# networks:
+#   homecare_network:
+#     driver: bridge
+
+# docker-compose.yml
+
+# services:
+#   # --- PostgreSQL database ---
+#   postgres:
+#     image: postgres:15-alpine
+#     container_name: homecare_postgres
+#     environment:
+#       POSTGRES_USER: ${POSTGRES_USER}
+#       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+#       POSTGRES_DB: ${POSTGRES_DB}
+#     ports:
+#       - "5432:5432"
+#     volumes:
+#       - postgres_data:/var/lib/postgresql/data
+#     networks:
+#       - homecare_network
+#     restart: unless-stopped
+#     healthcheck:
+#       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+#       interval: 10s
+#       timeout: 5s
+#       retries: 5
+
+#   # --- Redis cache ---
+#   redis:
+#     image: redis:7-alpine
+#     container_name: homecare_redis
+#     ports:
+#       - "6379:6379"
+#     networks:
+#       - homecare_network
+#     restart: unless-stopped
+
+#   # --- Backend (NestJS) using host‑built dist ---
+#   backend:
+#     build:
+#       context: ./backend
+#       dockerfile: Dockerfile
+#     container_name: homecare_backend
+#     environment:
+#       NODE_ENV: development
+#       PORT: 3000
+#       DB_HOST: postgres           # ← matches the service name above
+#       DB_PORT: 5432
+#       DB_USER: ${POSTGRES_USER}
+#       DB_PASSWORD: ${POSTGRES_PASSWORD}
+#       DB_NAME: ${POSTGRES_DB}
+#       REDIS_HOST: redis           # ← matches the service name above
+#       REDIS_PORT: 6379
+#       JWT_SECRET: dev_jwt_secret_change_me
+#     ports:
+#       - "3000:3000"
+#     depends_on:
+#       postgres:
+#         condition: service_healthy
+#       redis:
+#         condition: service_started
+#     networks:
+#       - homecare_network
+#     restart: unless-stopped
+#     # No volume mount – the Dockerfile copies the pre‑built dist/
+
+# # --- Volumes (persistent data) ---
+# volumes:
+#   postgres_data:
+
+# # --- Networks ---
+# networks:
+#   homecare_network:
+#     driver: bridge
